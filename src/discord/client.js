@@ -1,11 +1,14 @@
 const {
     Client,
     GatewayIntentBits,
-    Collection
+    Collection,
+    MessageFlags
 } = require("discord.js");
 const { setDiscordClient } = require("./status");
 const { getDiscordConfig } = require("../config");
 const { log } = require("../logger");
+const { isAllowed } = require("./permissions");
+const { chatComponentToText } = require("../minecraft/text");
 const discordConfig = getDiscordConfig();
 const say = require("./commands/say");
 const stop = require("./commands/stop");
@@ -54,25 +57,38 @@ function startDiscordBot() {
             return;
         }
 
+        if (!isAllowed(interaction)) {
+            log.info(`Discord-Befehl /${interaction.commandName} von ${interaction.user.tag} abgelehnt.`);
+            await safeReply(interaction, "You are not allowed to use this command.");
+            return;
+        }
+
         try {
             await command.execute(interaction);
         } catch (error) {
             log.error(`Discord-Befehl fehlgeschlagen: ${error.message}`);
-
-            if (interaction.replied || interaction.deferred) {
-                await interaction.followUp(
-                    "Error while executing command."
-                );
-            } else {
-                await interaction.reply(
-                    "Error while executing command."
-                );
-            }
+            await safeReply(interaction, "Error while executing command.");
         }
     });
 
     return client.login(discordConfig.botToken);
 }
+
+// Replying can fail itself (expired interaction, missing permissions). That must
+// not become an unhandled rejection, which would end the whole process.
+async function safeReply(interaction, content) {
+    try {
+        const payload = { content, flags: MessageFlags.Ephemeral };
+        if (interaction.replied || interaction.deferred) {
+            await interaction.followUp(payload);
+        } else {
+            await interaction.reply(payload);
+        }
+    } catch (error) {
+        log.error(`Discord-Antwort fehlgeschlagen: ${error.message}`);
+    }
+}
+
 async function sendKickMessage(reason) {
 
     try {
@@ -86,16 +102,7 @@ async function sendKickMessage(reason) {
             return;
         }
 
-        let message = "Unknown reason";
-
-        if (
-            reason &&
-            reason.value &&
-            reason.value.text &&
-            reason.value.text.value
-        ) {
-            message = reason.value.text.value;
-        }
+        const message = chatComponentToText(reason) || "Unknown reason";
 
         await channel.send(
             `Bot has been kicked:\n${message}`

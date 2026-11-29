@@ -81,3 +81,23 @@ test("does not send homes when disconnected during the data buffer", async () =>
 test("removes Minecraft formatting codes", () => {
     assert.equal(toPlainText("§6Hallo §aWelt"), "Hallo Welt");
 });
+
+test("passes a readable kick reason to onKicked", () => {
+    const { bot } = createBot();
+    let received;
+    registerMinecraftEvents(bot, { onKicked: reason => { received = reason; } }, settings);
+
+    bot.emit("kicked", JSON.stringify({ text: "Du bist gebannt" }), true);
+
+    assert.equal(received, "Du bist gebannt");
+});
+
+test("a failing spawn callback does not crash the process", async () => {
+    const { bot, sent } = createBot();
+    registerMinecraftEvents(bot, {
+        onSpawn: async () => { throw new Error("message deleted"); }
+    }, settings);
+
+    bot.emit("spawn");
+    await waitFor(() => sent.length === 2);
+});

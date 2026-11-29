@@ -1,8 +1,9 @@
 const { SlashCommandBuilder } = require("discord.js");
+const { adminOnly } = require("../permissions");
 const { getBot } = require("../../minecraft/manager");
 
 module.exports = {
-    data: new SlashCommandBuilder()
+    data: adminOnly(new SlashCommandBuilder())
         .setName("say")
         .setDescription("Write a message in the mc chat.")
         .addStringOption(option =>

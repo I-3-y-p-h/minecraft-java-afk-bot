@@ -1,4 +1,5 @@
 const { SlashCommandBuilder } = require("discord.js");
+const { adminOnly } = require("../permissions");
 
 const {
     setAutoReconnect,
@@ -6,7 +7,7 @@ const {
 } = require("../../minecraft/manager");
 
 module.exports = {
-    data: new SlashCommandBuilder()
+    data: adminOnly(new SlashCommandBuilder())
         .setName("autoreconnect")
         .setDescription("Enable or disable automatic Minecraft reconnects.")
         .addBooleanOption(option =>
