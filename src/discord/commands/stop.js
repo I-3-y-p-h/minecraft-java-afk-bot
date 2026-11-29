@@ -1,9 +1,10 @@
 const { SlashCommandBuilder } = require("discord.js");
+const { adminOnly } = require("../permissions");
 const { disconnect } = require("../../minecraft/manager");
 const { setMinecraftStatus } = require("../status");
 
 module.exports = {
-    data: new SlashCommandBuilder()
+    data: adminOnly(new SlashCommandBuilder())
         .setName("stop")
         .setDescription("Take your bot offline."),
 

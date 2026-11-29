@@ -1,11 +1,12 @@
 const { createMinecraftBot } = require("./client");
-const { registerMinecraftEvents } = require("./events");
+const { registerMinecraftEvents, runCallback } = require("./events");
 const { getMinecraftConfig, getReconnectConfig } = require("../config");
 const { log } = require("../logger");
 
 let bot = null;
 let reconnectTimer = null;
 let callbacks = {};
+let nextSpawnListeners = [];
 let autoReconnect = getReconnectConfig().enabled;
 const manualDisconnects = new WeakSet();
 
@@ -22,7 +23,15 @@ function connect(nextCallbacks = {}) {
 
     const currentBot = createMinecraftBot(minecraft);
     bot = currentBot;
-    registerMinecraftEvents(currentBot, callbacks);
+    registerMinecraftEvents(currentBot, {
+        ...callbacks,
+        onSpawn: () => {
+            runCallback(callbacks.onSpawn, "onSpawn");
+            for (const listener of nextSpawnListeners.splice(0)) {
+                runCallback(listener, "onNextSpawn");
+            }
+        }
+    });
 
     currentBot.once("end", () => {
         if (bot === currentBot) bot = null;
@@ -53,8 +62,13 @@ function disconnect() {
     currentBot.quit();
 }
 
-function reconnect(nextCallbacks = {}) {
-    callbacks = { ...callbacks, ...nextCallbacks };
+// Runs once on the next spawn of any bot connection and is then forgotten,
+// so a /reconnect reply never replaces the permanent callbacks from index.js.
+function onNextSpawn(listener) {
+    nextSpawnListeners.push(listener);
+}
+
+function reconnect() {
     disconnect();
     scheduleReconnect(true);
 }
@@ -111,6 +125,7 @@ module.exports = {
     connect,
     disconnect,
     reconnect,
+    onNextSpawn,
     getBot,
     isConnected,
     setAutoReconnect,

@@ -1,5 +1,6 @@
 const { loadConfig } = require("../config");
 const { log } = require("../logger");
+const { toPlainText, chatComponentToText } = require("./text");
 
 function registerMinecraftEvents(bot, callbacks = {}, settings = loadConfig()) {
     const startup = settings.startup;
@@ -10,17 +11,17 @@ function registerMinecraftEvents(bot, callbacks = {}, settings = loadConfig()) {
 
     bot.on("end", reason => {
         disconnected = true;
-        const detail = toPlainText(reason);
+        const detail = chatComponentToText(reason);
         log.error(detail ? `Minecraft-Verbindung getrennt: ${detail}` : "Minecraft-Verbindung getrennt.");
     });
 
     bot.on("login", () => {
         log.success(`Bot ist als ${bot.username || "Minecraft-Spieler"} verbunden.`);
-        if (callbacks.onLogin) callbacks.onLogin();
+        runCallback(callbacks.onLogin, "onLogin");
     });
 
     bot.on("spawn", () => {
-        if (callbacks.onSpawn) callbacks.onSpawn();
+        runCallback(callbacks.onSpawn, "onSpawn");
         if (spawnHandled) return;
         spawnHandled = true;
 
@@ -41,9 +42,9 @@ function registerMinecraftEvents(bot, callbacks = {}, settings = loadConfig()) {
     });
 
     bot.on("kicked", reason => {
-        const detail = toPlainText(reason) || "Unbekannter Grund";
+        const detail = chatComponentToText(reason) || "Unbekannter Grund";
         log.error(`Bot wurde gekickt: ${detail}`);
-        if (callbacks.onKicked) callbacks.onKicked(reason);
+        runCallback(callbacks.onKicked, "onKicked", detail);
     });
 
     bot.on("error", error => {
@@ -82,17 +83,21 @@ function registerMinecraftEvents(bot, callbacks = {}, settings = loadConfig()) {
             }
         }
         log.success("Startablauf vollständig abgeschlossen.");
-        if (callbacks.onStartupComplete) callbacks.onStartupComplete();
+        runCallback(callbacks.onStartupComplete, "onStartupComplete");
     }
 }
 
-function toPlainText(value) {
-    if (value === undefined || value === null) return "";
-    let text;
-    if (typeof value === "string") text = value;
-    else if (typeof value.toString === "function") text = value.toString();
-    else text = JSON.stringify(value);
-    return text.replace(/§[0-9A-FK-OR]/gi, "").trim();
+// A failing callback (for example a Discord message that can no longer be edited)
+// must not crash the process, neither synchronously nor as a rejected promise.
+function runCallback(callback, name, ...args) {
+    if (typeof callback !== "function") return;
+    try {
+        Promise.resolve(callback(...args)).catch(error => {
+            log.error(`Callback ${name} fehlgeschlagen: ${error?.message ?? error}`);
+        });
+    } catch (error) {
+        log.error(`Callback ${name} fehlgeschlagen: ${error?.message ?? error}`);
+    }
 }
 
 function formatSeconds(milliseconds) {
@@ -106,4 +111,4 @@ function sleep(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-module.exports = { registerMinecraftEvents, toPlainText };
+module.exports = { registerMinecraftEvents, toPlainText, runCallback };

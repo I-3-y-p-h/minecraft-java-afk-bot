@@ -1,22 +1,17 @@
 const { SlashCommandBuilder } = require("discord.js");
-const { reconnect } = require("../../minecraft/manager");
+const { reconnect, onNextSpawn } = require("../../minecraft/manager");
+const { adminOnly } = require("../permissions");
 
 module.exports = {
-    data: new SlashCommandBuilder()
+    data: adminOnly(new SlashCommandBuilder())
         .setName("reconnect")
         .setDescription("Reconnect your bot."),
 
     async execute(interaction) {
 
-        const message = await interaction.reply({
-            content: "Bot is reconnecting...",
-            fetchReply: true
-        });
+        await interaction.reply("Bot is reconnecting...");
 
-        reconnect({
-            onSpawn: async () => {
-                await message.edit("Bot has reconnected!");
-            }
-        });
+        onNextSpawn(() => interaction.editReply("Bot has reconnected!"));
+        reconnect();
     }
 };
